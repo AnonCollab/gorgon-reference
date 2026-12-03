@@ -89,6 +89,27 @@ function linkList(keys, type) {
   ).join(", ");
 }
 
+// One source entry, rendered cleanly: the linked thing first
+// (quest / recipe / item / NPC), then the source type and any
+// extra context fields as plain text.
+function renderSource(s) {
+  if (!s || typeof s !== "object") return esc(s);
+  const link = (type, key) =>
+    `<a class="xref" data-type="${type}" data-key="${key}">${esc(entryName(key, key))}</a>`;
+  let main = "";
+  if (typeof s.questId === "number") main = link("quests", `quest_${s.questId}`);
+  else if (typeof s.recipeId === "number") main = link("recipes", `recipe_${s.recipeId}`);
+  else if (typeof s.itemTypeId === "number") main = link("items", `item_${s.itemTypeId}`);
+  else if (typeof s.npc === "string") main = link("npcs", s.npc);
+  else if (typeof s.skill === "string") main = esc(s.skill);
+  const extra = [];
+  for (const [k, v] of Object.entries(s)) {
+    if (["questId", "recipeId", "itemTypeId", "npc", "skill"].includes(k)) continue;
+    extra.push(`${esc(k)}: ${esc(typeof v === "object" ? JSON.stringify(v) : v)}`);
+  }
+  return [main, ...extra].filter(Boolean).join(" — ");
+}
+
 function xrefSections(key) {
   const x = XREFS && XREFS[key];
   if (!x) return "";
@@ -99,7 +120,7 @@ function xrefSections(key) {
   if (x.produced_by) html += section("Produced by recipes", linkList(x.produced_by, "recipes"));
   if (x.sources) {
     html += section("Sources",
-      x.sources.map((s) => renderValue(s, "")).join("<br>"));
+      x.sources.map((s) => renderSource(s)).join("<br>"));
   }
   if (x.gift) {
     html += section("NPCs who like this (keyword-matched gift preferences)",
