@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project: Gorgon Reference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Project: Gorgon Reference</h1>
+  <p class="sub">Game data from the official CDN, version <span id="version">…</span></p>
+  <input id="search" type="search" placeholder="Search items, recipes, abilities, skills, NPCs, quests, effects…" autocomplete="off">
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <section id="results-wrap">
+    <p id="status">Loading index…</p>
+    <ul id="results"></ul>
+    <button id="more" hidden>Show more</button>
+  </section>
+  <section id="detail" hidden>
+    <button id="back">← Back to results</button>
+    <div id="detail-body"></div>
+  </section>
+</main>
+<footer>
+  <p>Data: Elder Game, LLC via the official Project: Gorgon CDN for third-party tools.
+  Some portions copyright <span id="year"></span> Elder Game, LLC.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
