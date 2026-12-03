@@ -201,17 +201,28 @@ def cmd_links(args, want_sources):
     return 0
 
 
+def _fetch(url, dest=None):
+    # The CDN returns 403 to urllib's default user agent; a named
+    # agent string is accepted (verified 2026-12-02).
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "gorgon-reference/1.0 (+tools)"})
+    with urllib.request.urlopen(req) as resp:
+        data = resp.read()
+    if dest is not None:
+        Path(dest).write_bytes(data)
+    return data
+
+
 def fetch_current(target_dir):
     """Download the current CDN version into target_dir; return version."""
-    version = urllib.request.urlopen(VERSION_URL).read().decode().strip()
+    version = _fetch(VERSION_URL).decode().strip()
     base = CDN_BASE.format(version=version)
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
     for stem in FILES:
         url = f"{base}/{stem}.json"
-        dest = target / f"{stem}.json"
         print(f"fetch {url}")
-        urllib.request.urlretrieve(url, dest)
+        _fetch(url, target / f"{stem}.json")
     (target / "version.txt").write_text(version + "\n")
     return version
 
