@@ -59,6 +59,12 @@ function renderValue(v, field) {
   }
   if (typeof v === "number" || typeof v === "boolean") return esc(v);
   if (Array.isArray(v)) {
+    // Arrays of objects (Preferences, Services, Objectives, ...) render as
+    // stacked blocks, one object per block; scalar arrays stay inline.
+    if (v.some((x) => x && typeof x === "object")) {
+      return `<div class="objlist">${v.map((x) =>
+        `<div class="obj">${renderValue(x, field)}</div>`).join("")}</div>`;
+    }
     return v.map((x) => renderValue(x, field)).join(", ");
   }
   if (typeof v === "object") {
@@ -68,17 +74,20 @@ function renderValue(v, field) {
       const qty = v.StackSize ? ` ×${v.StackSize}` : "";
       return `<a class="xref" data-type="items" data-key="${key}">${esc(entryName(key, key))}</a>${qty}`;
     }
-    const parts = Object.entries(v).map(([k, x]) => {
+    // Name/Type lead, the rest keep data order; one field per line.
+    const entries = Object.entries(v).sort(([a], [b]) =>
+      (a === "Name" || a === "Type" ? 0 : 1) - (b === "Name" || b === "Type" ? 0 : 1));
+    const parts = entries.map(([k, x]) => {
       // Source-entry id fields link to their entries.
       const idType = { questId: "quests", recipeId: "recipes",
                        itemTypeId: "items" }[k];
       if (idType && typeof x === "number") {
         const key = `${idType.slice(0, -1)}_${x}`;
-        return `${esc(k)}: <a class="xref" data-type="${idType}" data-key="${key}">${esc(entryName(key, key))}</a>`;
+        return `<span class="k">${esc(k)}:</span> <a class="xref" data-type="${idType}" data-key="${key}">${esc(entryName(key, key))}</a>`;
       }
-      return `${esc(k)}: ${renderValue(x, k)}`;
+      return `<span class="k">${esc(k)}:</span> ${renderValue(x, k)}`;
     });
-    return parts.join("; ");
+    return parts.join("<br>");
   }
   return esc(v);
 }
