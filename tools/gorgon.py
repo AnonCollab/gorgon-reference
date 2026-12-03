@@ -203,14 +203,25 @@ def cmd_links(args, want_sources):
 
 def _fetch(url, dest=None):
     # The CDN returns 403 to urllib's default user agent; a named
-    # agent string is accepted (verified 2026-12-02).
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "gorgon-reference/1.0 (+tools)"})
-    with urllib.request.urlopen(req) as resp:
-        data = resp.read()
-    if dest is not None:
-        Path(dest).write_bytes(data)
-    return data
+    # agent string is accepted (verified 2026-12-02). Timeout + retries:
+    # a stalled read otherwise hangs the CI export indefinitely.
+    import time
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "gorgon-reference/1.0 (+tools)"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = resp.read()
+            if dest is not None:
+                Path(dest).write_bytes(data)
+            return data
+        except OSError as exc:  # URLError/timeouts: transient CDN stalls
+            last = exc
+            print(f"fetch failed ({exc}), retry {attempt + 1}/3: {url}",
+                  flush=True)
+            time.sleep(5)
+    raise last
 
 
 def fetch_current(target_dir):
