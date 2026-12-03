@@ -40,6 +40,14 @@ function entryName(key, fallback) {
 function renderValue(v, field) {
   if (v === null || v === undefined) return "";
   if (typeof v === "string") {
+    if (field === "FavorNpc" && v.includes("/")) {
+      // "AreaSerbule2/NPC_Trasen" -> the NPC entry, when it exists.
+      const npcKey = v.split("/").pop();
+      if (DATA.names && DATA.names[npcKey]) {
+        return `<a class="xref" data-type="npcs" data-key="${npcKey}">${esc(entryName(npcKey, npcKey))}</a>`;
+      }
+      return esc(npcKey);
+    }
     if (KEYTYPE[v]) {
       return `<a class="xref" data-type="${KEYTYPE[v]}" data-key="${v}">${esc(entryName(v, v))}</a>`;
     }
@@ -127,6 +135,21 @@ function xrefSections(key) {
       x.gift.map((g) =>
         `<a class="xref" data-type="npcs" data-key="${g.npc}">${esc(entryName(g.npc, g.npc))}</a> — ${esc(g.pref || "")}${g.desire ? ` (${esc(g.desire)})` : ""}`
       ).join("<br>"));
+  }
+  if (x.rewarded_by) {
+    html += section("Rewarded by quests",
+      x.rewarded_by.map((r) =>
+        `<a class="xref" data-type="quests" data-key="${r.quest}">${esc(entryName(r.quest, r.quest))}</a>${r.stack ? ` ×${r.stack}` : ""}`
+      ).join("<br>"));
+  }
+  if (x.needed_for) {
+    html += section("Needed for quests",
+      x.needed_for.map((r) =>
+        `<a class="xref" data-type="quests" data-key="${r.quest}">${esc(entryName(r.quest, r.quest))}</a>${r.desc ? ` — ${esc(r.desc)}` : ""}${r.number ? ` ×${r.number}` : ""}`
+      ).join("<br>"));
+  }
+  if (x.quests_from) {
+    html += section("Quests from this NPC", linkList(x.quests_from, "quests"));
   }
   return html;
 }
