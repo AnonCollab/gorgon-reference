@@ -299,6 +299,32 @@ def export_site(source_dir, out_dir, version):
             gifts.extend(kw_to_gift.get(kw, []))
         if gifts:
             xref(key)["gift"] = gifts
+    # Quest links: items rewarded/needed by quests, quests offered by NPCs.
+    # Quests name items by InternalName; FavorNpc is "Area/NPC_Key".
+    internal_to_key = {}
+    for key, entry in by_type.get("items", {}).items():
+        if isinstance(entry, dict) and entry.get("InternalName"):
+            internal_to_key[entry["InternalName"]] = key
+    npc_key_by_lower = {k.lower(): k for k in by_type.get("npcs", {})}
+    for qkey, quest in by_type.get("quests", {}).items():
+        if not isinstance(quest, dict):
+            continue
+        favor = quest.get("FavorNpc")
+        if isinstance(favor, str) and "/" in favor:
+            npc_key = npc_key_by_lower.get(favor.split("/")[-1].lower())
+            if npc_key:
+                xref(npc_key).setdefault("quests_from", []).append(qkey)
+        for reward in quest.get("Rewards_Items") or []:
+            if isinstance(reward, dict) and reward.get("Item") in internal_to_key:
+                xref(internal_to_key[reward["Item"]]).setdefault(
+                    "rewarded_by", []).append(
+                        {"quest": qkey, "stack": reward.get("StackSize")})
+        for obj in quest.get("Objectives") or []:
+            if isinstance(obj, dict) and obj.get("ItemName") in internal_to_key:
+                xref(internal_to_key[obj["ItemName"]]).setdefault(
+                    "needed_for", []).append({
+                        "quest": qkey, "desc": obj.get("Description"),
+                        "number": obj.get("Number"), "type": obj.get("Type")})
     index = []
     for stem in SITE_TYPES:
         shard = {}
