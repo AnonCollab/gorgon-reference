@@ -243,6 +243,7 @@ def export_site(source_dir, out_dir, version):
     out.mkdir(parents=True, exist_ok=True)
     by_type = {}
     names = {}
+    extra = {}
     name_types = SITE_TYPES + ["sources_items", "sources_recipes",
                                "sources_abilities"]
     for stem, key, entry in load_source(source_dir):
@@ -250,6 +251,54 @@ def export_site(source_dir, out_dir, version):
             names[key] = entry_name(key, entry)
         if stem in SITE_TYPES:
             by_type.setdefault(stem, {})[key] = entry
+        if stem in ("itemuses", "sources_items", "sources_recipes",
+                    "sources_abilities"):
+            extra.setdefault(stem, {})[key] = entry
+    xrefs = {}
+
+    def xref(key):
+        return xrefs.setdefault(key, {})
+
+    for key, entry in extra.get("itemuses", {}).items():
+        if isinstance(entry, dict) and entry.get("RecipesThatUseItem"):
+            xref(key)["used_in"] = [
+                f"recipe_{r}" for r in entry["RecipesThatUseItem"]]
+    for key, entry in by_type.get("recipes", {}).items():
+        if not isinstance(entry, dict):
+            continue
+        for field in ("ResultItems", "ProtoResultItems"):
+            for res in entry.get(field) or []:
+                if isinstance(res, dict) and isinstance(
+                        res.get("ItemCode"), int):
+                    xref(f"item_{res['ItemCode']}").setdefault(
+                        "produced_by", []).append(key)
+    for stem, _type in (("sources_items", "items"),
+                        ("sources_recipes", "recipes"),
+                        ("sources_abilities", "abilities")):
+        for key, entry in extra.get(stem, {}).items():
+            if isinstance(entry, dict) and entry.get("entries"):
+                xref(key)["sources"] = entry["entries"]
+    # NPC gift preferences are keyword-based: an NPC whose preference
+    # keywords intersect an item's keywords likes that item.
+    kw_to_gift = {}
+    for npc_key, npc in by_type.get("npcs", {}).items():
+        if not isinstance(npc, dict):
+            continue
+        for pref in npc.get("Preferences") or []:
+            if not isinstance(pref, dict):
+                continue
+            for kw in pref.get("Keywords") or []:
+                kw_to_gift.setdefault(kw, []).append({
+                    "npc": npc_key, "pref": pref.get("Name"),
+                    "desire": pref.get("Desire")})
+    for key, entry in by_type.get("items", {}).items():
+        if not isinstance(entry, dict):
+            continue
+        gifts = []
+        for kw in entry.get("Keywords") or []:
+            gifts.extend(kw_to_gift.get(kw, []))
+        if gifts:
+            xref(key)["gift"] = gifts
     index = []
     for stem in SITE_TYPES:
         shard = {}
@@ -275,7 +324,9 @@ def export_site(source_dir, out_dir, version):
     (out / "search.json").write_text(json.dumps(
         {"version": version, "names": names, "index": index},
         ensure_ascii=False))
+    (out / "xrefs.json").write_text(json.dumps(xrefs, ensure_ascii=False))
     print(f"search index: {len(index)} entries, version {version}")
+    print(f"xrefs: {len(xrefs)} entries")
     return 0
 
 
