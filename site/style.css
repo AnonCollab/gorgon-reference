@@ -57,3 +57,11 @@ footer {
   max-width: 1100px; margin: 0 auto; padding: 16px 20px 30px;
   color: var(--muted); font-size: 13px; border-top: 1px solid var(--border);
 }
+
+/* Structured field blocks (Preferences, Services, Objectives, ...) */
+.objlist { display: flex; flex-direction: column; gap: 6px; }
+.obj {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; line-height: 1.5;
+}
+.obj .k { color: var(--muted); }
