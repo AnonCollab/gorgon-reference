@@ -8,6 +8,8 @@ const TYPES = [
 ];
 const PAGE = 100;
 let DATA = null;          // {version, names, index}
+let KEYTYPE = {};         // key -> type, built from the search index
+let XREFS = null;         // key -> {used_in, produced_by, sources, gift}
 let shards = {};          // type -> {key: entry}
 let activeType = "all";
 let matches = [];
@@ -38,6 +40,9 @@ function entryName(key, fallback) {
 function renderValue(v, field) {
   if (v === null || v === undefined) return "";
   if (typeof v === "string") {
+    if (KEYTYPE[v]) {
+      return `<a class="xref" data-type="${KEYTYPE[v]}" data-key="${v}">${esc(entryName(v, v))}</a>`;
+    }
     if (/^(item|recipe|ability|quest)_\d+$/.test(v)) {
       const type = v.split("_")[0] + "s";
       return `<a class="xref" data-type="${type}" data-key="${v}">${esc(entryName(v, v))}</a>`;
@@ -55,21 +60,66 @@ function renderValue(v, field) {
       const qty = v.StackSize ? ` ×${v.StackSize}` : "";
       return `<a class="xref" data-type="items" data-key="${key}">${esc(entryName(key, key))}</a>${qty}`;
     }
-    const parts = Object.entries(v).map(
-      ([k, x]) => `${esc(k)}: ${renderValue(x, k)}`);
+    const parts = Object.entries(v).map(([k, x]) => {
+      // Source-entry id fields link to their entries.
+      const idType = { questId: "quests", recipeId: "recipes",
+                       itemTypeId: "items" }[k];
+      if (idType && typeof x === "number") {
+        const key = `${idType.slice(0, -1)}_${x}`;
+        return `${esc(k)}: <a class="xref" data-type="${idType}" data-key="${key}">${esc(entryName(key, key))}</a>`;
+      }
+      return `${esc(k)}: ${renderValue(x, k)}`;
+    });
     return parts.join("; ");
   }
   return esc(v);
 }
 
+async function loadXrefs() {
+  if (XREFS) return;
+  try {
+    const res = await fetch("data/xrefs.json");
+    XREFS = await res.json();
+  } catch { XREFS = {}; }
+}
+
+function linkList(keys, type) {
+  return keys.map((k) =>
+    `<a class="xref" data-type="${type}" data-key="${k}">${esc(entryName(k, k))}</a>`
+  ).join(", ");
+}
+
+function xrefSections(key) {
+  const x = XREFS && XREFS[key];
+  if (!x) return "";
+  let html = "";
+  const section = (title, body) =>
+    `<h3>${title}</h3><p>${body}</p>`;
+  if (x.used_in) html += section("Used in recipes", linkList(x.used_in, "recipes"));
+  if (x.produced_by) html += section("Produced by recipes", linkList(x.produced_by, "recipes"));
+  if (x.sources) {
+    html += section("Sources",
+      x.sources.map((s) => renderValue(s, "")).join("<br>"));
+  }
+  if (x.gift) {
+    html += section("NPCs who like this (keyword-matched gift preferences)",
+      x.gift.map((g) =>
+        `<a class="xref" data-type="npcs" data-key="${g.npc}">${esc(entryName(g.npc, g.npc))}</a> — ${esc(g.pref || "")}${g.desire ? ` (${esc(g.desire)})` : ""}`
+      ).join("<br>"));
+  }
+  return html;
+}
+
 async function showDetail(type, key) {
-  await loadShard(type);
+  await Promise.all([loadShard(type), loadXrefs()]);
   const entry = shards[type] && shards[type][key];
   if (!entry) { $("status").textContent = `Not found: ${key}`; return; }
   const name = entryName(key, entry.Name || key);
   const icon = entry.IconId || entry.IconID;
   let html = `<h2>${icon ? `<img src="${iconUrl(icon)}" alt="">` : ""}${esc(name)}</h2>`;
-  html += `<p class="sub">${esc(type)} · ${esc(key)}</p><table class="fields">`;
+  html += `<p class="sub">${esc(type)} · ${esc(key)}</p>`;
+  html += xrefSections(key);
+  html += `<table class="fields">`;
   for (const [k, v] of Object.entries(entry)) {
     html += `<tr><th>${esc(k)}</th><td>${renderValue(v, k)}</td></tr>`;
   }
@@ -132,6 +182,7 @@ async function init() {
   }
   const res = await fetch("data/search.json");
   DATA = await res.json();
+  for (const m of DATA.index) KEYTYPE[m.k] = m.t;
   $("version").textContent = `v${DATA.version}`;
   $("search").addEventListener("input", runSearch);
   $("more").addEventListener("click", () => renderResults(false));
