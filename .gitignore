@@ -1,0 +1,4 @@
+# Generated site data is rebuilt from the CDN by CI on every deploy.
+site/data/
+*.db
+__pycache__/
